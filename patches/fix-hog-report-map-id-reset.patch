@@ -1,0 +1,34 @@
+From: Sorena <mohammad01293@gmail.com>
+Subject: [PATCH] hog-lib: Reset report_map_id after read completion or detach
+
+If reading the HID Report Map fails (status != 0) or is cancelled on
+bt_hog_detach(), hog->report_map_id remained non-zero, causing all
+subsequent read_report_map() calls on reconnect to return early
+without creating the UHID device until the device is forgotten and
+re-paired.
+
+Reset hog->report_map_id = 0 after remove_gatt_req() in
+report_map_read_cb() and after cancelling pending gatt_op requests in
+bt_hog_detach().
+---
+ profiles/input/hog-lib.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+--- a/profiles/input/hog-lib.c
++++ b/profiles/input/hog-lib.c
+@@ -1037,6 +1037,7 @@ static void report_map_read_cb(guint8 st
+ 	ssize_t vlen;
+ 
+ 	remove_gatt_req(req, status);
++	hog->report_map_id = 0;
+ 
+ 	if (status != 0) {
+ 		error("Report Map read failed: %s", att_ecode2str(status));
+@@ -1793,6 +1794,7 @@ void bt_hog_detach(struct bt_hog *hog, b
+ 		bt_dis_detach(hog->dis);
+ 
+ 	queue_remove_all(hog->gatt_op, cancel_gatt_req, hog, destroy_gatt_req);
++	hog->report_map_id = 0;
+ 	g_attrib_unref(hog->attrib);
+ 	hog->attrib = NULL;
+ 

@@ -1,0 +1,6 @@
+# Relevant excerpts for /etc/bluetooth/input.conf
+
+[General]
+IdleTimeout=0
+# Leave UserspaceHID at its default (true) for BLE HoG keyboards.
+#UserspaceHID=true

@@ -1,0 +1,10 @@
+# Relevant excerpts for /etc/bluetooth/main.conf
+# Note: Do NOT set FastConnectable = true on Realtek RTL8852BU (0bda:4853),
+# as it causes `Failed to set mode: Failed (0x03)` in bluetoothd.
+
+[LE]
+ConnectionSupervisionTimeout=600
+
+[Policy]
+ReconnectAttempts=7
+ReconnectIntervals=1,2,4,8,16,32,64
