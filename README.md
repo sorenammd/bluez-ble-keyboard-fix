@@ -27,9 +27,9 @@ In BlueZ `profiles/input/hog-lib.c`:
 - If the initial Report Map GATT read fails (`status != 0`) inside `report_map_read_cb()`, or is cancelled during `bt_hog_detach()`, **`hog->report_map_id` was never reset to `0`**.
 - On every subsequent reconnect, `bt_hog_attach()` calls `read_report_map()`, sees `hog->report_map_id != 0`, and returns early forever without creating the UHID device—until you restart `bluetoothd` or Forget & re-pair the device.
 
-**The Fix (`patches/fix-hog-report-map-id-reset.patch`):**
-- Reset `hog->report_map_id = 0;` after `remove_gatt_req(req, status);` in `report_map_read_cb()`.
-- Reset `hog->report_map_id = 0;` after `queue_remove_all(hog->gatt_op, ...);` in `bt_hog_detach()`.
+**The Fix:**
+1. **`patches/fix-hog-report-map-id-reset.patch`:** Reset `hog->report_map_id = 0;` after `remove_gatt_req(req, status);` in `report_map_read_cb()` and after `queue_remove_all(hog->gatt_op, ...);` in `bt_hog_detach()`.
+2. **`patches/fix-le-autoconnect-attach-att.patch`:** When kernel-side LE auto-connect (`MGMT_OP_ADD_DEVICE` `0x02`) establishes a link (`device_add_connection()`), if the listening `gatt-database` ATT socket does not attach before the kernel's 2-second `HCI_DISCONN_TIMEOUT` (leaving `Connected: true`, `ServicesResolved: false`, and disconnecting in a loop), call `device_connect_le(dev)` to immediately open ATT with `BT_IO_SEC_MEDIUM` and trigger LE encryption.
 
 ### 2. Realtek RTL8852BU (`0bda:4853`) Power Management & BLE Timeouts
 - `btusb` enables USB autosuspend (`enable_autosuspend=Y`) and sets `power/control=auto` with a 2-second timeout on `0bda:4853`, causing idle BLE links to drop.
@@ -47,7 +47,8 @@ In BlueZ `profiles/input/hog-lib.c`:
 │   ├── bluetooth-main.conf.example                # /etc/bluetooth/main.conf settings
 │   └── btusb.conf                                 # /etc/modprobe.d/btusb.conf
 ├── patches/
-│   └── fix-hog-report-map-id-reset.patch          # BlueZ 5.85 HoG patch
+│   ├── fix-hog-report-map-id-reset.patch          # BlueZ 5.85 HoG patch
+│   └── fix-le-autoconnect-attach-att.patch        # BlueZ 5.85 LE auto-connect ATT patch
 ├── scripts/
 │   └── apply-system-configs.sh                    # Applies modprobe, udev, and BlueZ configs
 ├── LICENSE
@@ -79,7 +80,7 @@ Reboot (or reload `btusb`) so `options btusb enable_autosuspend=0` takes effect.
      libreadline-dev libudev-dev python3-docutils systemd-dev
    ```
 
-2. Apply `patches/fix-hog-report-map-id-reset.patch` to the `bluez` source tree (e.g., add it to `debian/patches/series` and run `patch -p1 < ...`), bump `debian/changelog`, and build:
+2. Apply both patches in `patches/` (`fix-hog-report-map-id-reset.patch` and `fix-le-autoconnect-attach-att.patch`) to the `bluez` source tree (e.g., add them to `debian/patches/series` and run `patch -p1 < ...`), bump `debian/changelog`, and build:
    ```bash
    dpkg-buildpackage -us -uc -b -j$(nproc)
    ```

@@ -1,0 +1,30 @@
+From: Sorena <mohammad01293@gmail.com>
+Subject: [PATCH] device: Ensure ATT is connected when kernel auto-connects a paired LE device
+
+When kernel-side connection control (MGMT_OP_ADD_DEVICE action 0x02)
+establishes an LE connection, MGMT_EV_DEVICE_CONNECTED fires
+connected_callback() -> device_add_connection(). If the listening
+gatt-database ATT socket does not accept/receive the channel before the
+kernel's 2-second HCI_DISCONN_TIMEOUT, no ATT/SMP encryption is started
+and the kernel disconnects the link repeatedly.
+
+Call device_connect_le(dev) in device_add_connection() if the device is
+a paired LE auto-connect device and neither dev->att nor dev->att_io is
+active yet.
+---
+ src/device.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+--- a/src/device.c
++++ b/src/device.c
+@@ -3785,6 +3785,10 @@ void device_add_connection(struct btd_de
+ 
+ 	g_dbus_emit_property_changed(dbus_conn, dev->path, DEVICE_INTERFACE,
+ 								"Connected");
++
++	if (bdaddr_type != BDADDR_BREDR && dev->le_state.paired &&
++			dev->auto_connect && !dev->disable_auto_connect &&
++			!dev->att && !dev->att_io)
++		device_connect_le(dev);
+ }
+ 
