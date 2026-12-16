@@ -116,6 +116,25 @@ ls -la /sys/bus/hid/devices/
 journalctl -b -u bluetooth --no-pager | tail -n 30
 ```
 
+## Troubleshooting
+
+- **Keyboard shows `Connected: true` and `ServicesResolved: false` (no typing), while `sudo btmgmt con` is empty:**
+  `bluetoothd` can hold a stale `Connected` state after a sudden link drop. Clear it and wake/power-cycle the keyboard:
+  ```bash
+  bluetoothctl disconnect <KEYBOARD_MAC>
+  # Power-cycle the keyboard (OFF -> ON) or press its Bluetooth channel button
+  ```
+- **Still failing to pair or `unexpected SMP command 0x0b` in `dmesg`:**
+  Perform a clean unpair so old bonding keys are removed from both Linux and the keyboard:
+  ```bash
+  bluetoothctl remove <KEYBOARD_MAC>
+  # Put the keyboard into pairing mode, then:
+  bluetoothctl scan on
+  bluetoothctl pair <KEYBOARD_MAC>
+  bluetoothctl trust <KEYBOARD_MAC>
+  bluetoothctl connect <KEYBOARD_MAC>
+  ```
+
 ## License
 
 This project is licensed under the **GNU General Public License v2.0** (`GPL-2.0`) — see [LICENSE](LICENSE).
